@@ -1,5 +1,12 @@
 import { limpar, slug, diferenca, numero } from "./base";
-import { pdfAssuntos, pdfAcertos, pdfEvolucao, pdfRankings, pdfResultados } from "./paginas";
+import {
+  pdfAssuntos,
+  pdfAcertos,
+  pdfEvolucao,
+  pdfRankings,
+  pdfResultados,
+  pdfDesempenho,
+} from "./paginas";
 
 // o texto do PDF fica no próprio arquivo; para conferir basta procurar trechos nele
 const texto = (doc) => doc.output();
@@ -292,5 +299,74 @@ describe("PDF de evolução, rankings e resultados", () => {
     ]) {
       expect(t).toContain(parte);
     }
+  });
+});
+
+describe("PDF do desempenho dos alunos", () => {
+  const questao = (posicao, numero, simulado, ufop, brasil, situacao = "valida") => ({
+    posicao,
+    numero,
+    edicao: 2023,
+    disciplina: "Algoritmos",
+    tema: `Tema ${numero}`,
+    situacao,
+    simulado,
+    ufop,
+    brasil,
+  });
+  const curso = {
+    chave: "ec",
+    nome: "Engenharia de Computação",
+    inscritos: 13,
+    concluintes: 2,
+    media: 91,
+    atividades: [
+      { nome: "Teste o seu conhecimento", aproveitamento: 97 },
+      { nome: "Média geral", aproveitamento: 45 },
+    ],
+    simulado: {
+      realizado: true,
+      alunos: 6,
+      media: 44,
+      questoes: 3,
+      comparacao: {
+        edicao: 2023,
+        questoes: [
+          questao(2, 17, 50, 30, 40),
+          questao(1, 5, 80, 60, 70),
+          questao(3, 9, 20, null, null, "anulada"),
+        ],
+      },
+    },
+  };
+
+  it("tem os números do curso, as atividades e a tabela do simulado com a média", async () => {
+    const { doc, arquivo } = await pdfDesempenho({ curso });
+    expect(arquivo).toBe("painel-enade-engenharia-de-computacao-desempenho-dos-alunos.pdf");
+    const t = texto(doc);
+    for (const parte of [
+      "Inscritos",
+      "91%",
+      "Teste o seu conhecimento",
+      "97%",
+      "Simulado Enade",
+      "Alunos fizeram o simulado",
+      "44%",
+      "comparado ao Enade 2023",
+      "Anulada pelo INEP",
+      "Média das 2 questões com resultado oficial",
+      "65,0", // média do simulado nas 2 questões com resultado oficial
+    ]) {
+      expect(t).toContain(parte);
+    }
+    // na ordem do simulado (posição), não na do número da questão
+    expect(t.indexOf("Tema 5")).toBeLessThan(t.indexOf("Tema 17"));
+  });
+
+  it("sem simulado, só os números e as atividades", async () => {
+    const { doc } = await pdfDesempenho({ curso: { ...curso, simulado: null } });
+    const t = texto(doc);
+    expect(t).toContain("Aproveitamento médio por atividade");
+    expect(t).not.toContain("Simulado Enade");
   });
 });

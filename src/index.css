@@ -2219,6 +2219,11 @@ tbody tr:nth-child(even) {
   margin: 0;
 }
 
+/* Desempenho: o botão fica logo abaixo dos botões dos cursos; um respiro para não parecer mais um curso */
+.acoes-pdf-desempenho {
+  margin-top: 10px;
+}
+
 .acoes-pdf .btn:disabled {
   cursor: progress;
   opacity: 0.7;

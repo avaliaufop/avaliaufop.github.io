@@ -3,10 +3,12 @@ import { endereco } from "../api";
 import VerQuestao from "../components/QuestaoModal";
 import BotaoOrdenar from "../components/BotaoOrdenar";
 import useOrdem from "../useOrdem";
+import BotaoPdf from "../components/BotaoPdf";
+import { baixarPdf } from "../pdf";
+import { mediasDe, nomeDasEdicoes as edicoesDoSimulado, rotuloDaMedia } from "../simulado";
 
 const formatar = (v) =>
   v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const media = (lista) => lista.reduce((soma, v) => soma + v, 0) / lista.length;
 // verde: acima do Brasil; vinho: abaixo
 const classeContraOBrasil = (valor, brasil) =>
   valor > brasil ? "num curso-acima" : valor < brasil ? "num curso-abaixo" : "num";
@@ -24,18 +26,6 @@ function ordenarQuestoes(questoes, { coluna, sentido }) {
     const comparacao = typeof a === "string" ? a.localeCompare(b, "pt-BR") : a - b;
     return comparacao * fator || x.posicao - y.posicao;
   });
-}
-
-// Médias das três colunas, só com as questões que têm percentual para comparar
-function mediasDe(lista) {
-  const comResultado = lista.filter((q) => q.ufop !== null && q.brasil !== null);
-  if (comResultado.length === 0) return null;
-  return {
-    quantas: comResultado.length,
-    simulado: media(comResultado.map((q) => q.simulado)),
-    ufop: media(comResultado.map((q) => q.ufop)),
-    brasil: media(comResultado.map((q) => q.brasil)),
-  };
 }
 
 // Linha de média no rodapé da tabela
@@ -57,7 +47,7 @@ function LinhaDaMedia({ rotulo, medias }) {
 // Questão por questão: o acerto dos alunos no simulado ao lado do acerto oficial da UFOP e do Brasil na
 // mesma questão do Enade de onde ela veio
 function TabelaDoSimulado({ comparacao }) {
-  const { edicao, questoes } = comparacao;
+  const { questoes } = comparacao;
   const [ordem, ordenarPor, voltarAOrdem] = useOrdem("posicao");
   const sentidoAria = (coluna) =>
     ordem.coluna === coluna ? (ordem.sentido === "asc" ? "ascending" : "descending") : "none";
@@ -76,8 +66,7 @@ function TabelaDoSimulado({ comparacao }) {
   // a média só usa as questões que têm percentual oficial (as desconsideradas não têm)
   const medias = mediasDe(questoes);
   // edições de onde vieram as questões (o simulado pode juntar mais de uma), para o título e a fonte
-  const edicoes = [...new Set(questoes.map((q) => q.edicao ?? edicao))].sort((x, y) => x - y);
-  const nomeDasEdicoes = edicoes.join(" e ");
+  const nomeDasEdicoes = edicoesDoSimulado(comparacao);
 
   return (
     <>
@@ -162,14 +151,7 @@ function TabelaDoSimulado({ comparacao }) {
           </tbody>
           {medias && (
             <tfoot>
-              <LinhaDaMedia
-                medias={medias}
-                rotulo={
-                  medias.quantas === 1
-                    ? "1 questão com resultado oficial"
-                    : `Média das ${medias.quantas} questões com resultado oficial`
-                }
-              />
+              <LinhaDaMedia medias={medias} rotulo={rotuloDaMedia(medias.quantas)} />
             </tfoot>
           )}
         </table>
@@ -272,6 +254,14 @@ function Desempenho() {
 
       {d && (
         <>
+          <BotaoPdf
+            key={`pdf-desempenho-${d.chave}`}
+            className="acoes-pdf-desempenho"
+            rotulo="Baixar PDF desta página"
+            dica={`PDF do desempenho dos alunos de ${d.nome} no curso preparatório`}
+            aoGerar={() => baixarPdf("desempenho", d)}
+          />
+
           <div className="card-grid kpis">
             {kpis.map((k) => (
               <div key={k.rotulo} className="card kpi">

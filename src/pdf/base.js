@@ -13,6 +13,10 @@ export const VERDE = [27, 107, 58];
 const BORDA = [209, 213, 219];
 // linha fina e clara que separa os gráficos
 export const SEPARADOR = [229, 231, 235];
+// cores das barras de aproveitamento (as mesmas do site)
+const BARRA_OK = [171, 58, 84];
+const BARRA_BAIXO = [133, 136, 141];
+const TRILHO = [242, 242, 243];
 
 // A fonte padrão do PDF (Helvetica) cobre o português; estes poucos símbolos ela não tem.
 const TROCAS = { "∨": "ou", "∧": "e", "→": "->", ρ: "rho", "▲": "+", "▼": "-" };
@@ -112,8 +116,10 @@ export async function criarRelatorio({ curso, secao, fonte, orientacao = "portra
       }
       y += folga;
     },
-    // Tabela. `colunas`: [{ cabecalho, largura?, alinhar?, cor?(valor, linha) }]; `linhas`: matriz de textos.
-    // `larguraTotal`/`esquerda` permitem duas tabelas lado a lado.
+    // Tabela. `colunas`: [{ cabecalho, largura?, alinhar?, cor?(valor, linha) }]; `linhas`: matriz de textos
+    // (uma célula também pode ser { content, colSpan } para ocupar várias colunas).
+    // `rodape`: linha de totais no fim, com o mesmo formato. `larguraTotal`/`esquerda` permitem duas
+    // tabelas lado a lado.
     tabela({
       colunas,
       linhas,
@@ -121,7 +127,10 @@ export async function criarRelatorio({ curso, secao, fonte, orientacao = "portra
       larguraTotal = largura,
       tamanho = 8,
       corDaCelula,
+      rodape,
     }) {
+      const celula = (v) =>
+        v !== null && typeof v === "object" ? { ...v, content: limpar(v.content) } : limpar(v);
       const estilosDasColunas = {};
       colunas.forEach((c, i) => {
         estilosDasColunas[i] = {
@@ -134,7 +143,8 @@ export async function criarRelatorio({ curso, secao, fonte, orientacao = "portra
         margin: { left: esquerda, right: L - esquerda - larguraTotal, top: TOPO, bottom: RODAPE },
         tableWidth: larguraTotal,
         head: [colunas.map((c) => limpar(c.cabecalho))],
-        body: linhas.map((l) => l.map((v) => limpar(v))),
+        body: linhas.map((l) => l.map(celula)),
+        ...(rodape ? { foot: [rodape.map(celula)], showFoot: "lastPage" } : {}),
         theme: "grid",
         styles: {
           font: "helvetica",
@@ -152,11 +162,18 @@ export async function criarRelatorio({ curso, secao, fonte, orientacao = "portra
           fontStyle: "bold",
           halign: "center",
         },
+        footStyles: { fillColor: [235, 236, 238], textColor: [31, 41, 55], fontStyle: "bold" },
         alternateRowStyles: { fillColor: [245, 245, 246] },
         columnStyles: estilosDasColunas,
         didParseCell(dados) {
-          if (dados.section !== "body" || !corDaCelula) return;
-          const c = corDaCelula(dados.column.index, dados.row.index, linhas[dados.row.index]);
+          if (dados.section === "foot") {
+            // a primeira célula do rodapé é o rótulo (ocupa várias colunas): sempre à esquerda
+            dados.cell.styles.halign =
+              dados.column.index === 0 ? "left" : colunas[dados.column.index]?.alinhar || "left";
+          }
+          if (!corDaCelula || (dados.section !== "body" && dados.section !== "foot")) return;
+          const indice = dados.section === "foot" ? -1 : dados.row.index;
+          const c = corDaCelula(dados.column.index, indice, linhas[indice]);
           if (c) {
             dados.cell.styles.textColor = c;
             dados.cell.styles.fontStyle = "bold";
@@ -234,6 +251,71 @@ export async function criarRelatorio({ curso, secao, fonte, orientacao = "portra
       doc.setDrawColor(...BORDA);
       doc.line(eixoX, yBase, x + w, yBase);
     },
+    // Cartões de indicadores lado a lado (número grande e rótulo), como os do site.
+    // `itens`: [{ valor, rotulo }]
+    indicadores(itens) {
+      const altura = 17;
+      const vao = 4;
+      const w = (largura - vao * (itens.length - 1)) / itens.length;
+      r.garantir(altura + 4);
+      itens.forEach((item, i) => {
+        const x = MARGEM + i * (w + vao);
+        doc.setDrawColor(...BORDA);
+        doc.setLineWidth(0.2);
+        doc.rect(x, y, w, altura);
+        doc.setFillColor(...VINHO);
+        doc.rect(x, y, w, 0.9, "F");
+        fonteDoTexto("bold", 16);
+        cor(VINHO);
+        doc.text(limpar(String(item.valor)), x + 4, y + 9.5);
+        fonteDoTexto("normal", 8);
+        cor(CINZA_ESCURO);
+        doc.text(limpar(item.rotulo), x + 4, y + 14);
+      });
+      y += altura + 5;
+    },
+    // Barras horizontais de 0 a 100% com uma linha tracejada de referência, como no site.
+    // `itens`: [{ rotulo, valor }]. Barra vinho com o valor na referência ou acima; cinza abaixo.
+    barrasHorizontais({ itens, referencia = 60 }) {
+      const larguraRotulo = 64;
+      const larguraValor = 14;
+      const alturaBarra = 5;
+      const passo = 8.5;
+      const x0 = MARGEM + larguraRotulo;
+      const w = largura - larguraRotulo - larguraValor;
+      r.garantir(itens.length * passo + 10);
+      const topo = y + 2;
+      itens.forEach((item, i) => {
+        const yy = topo + i * passo;
+        const meio = yy + alturaBarra / 2;
+        fonteDoTexto("normal", 8.5);
+        cor(CINZA_ESCURO);
+        const linhas = doc.splitTextToSize(limpar(item.rotulo), larguraRotulo - 4).slice(0, 2);
+        doc.text(linhas, MARGEM, meio + 1.2 - (linhas.length - 1) * 1.7);
+        doc.setFillColor(...TRILHO);
+        doc.rect(x0, yy, w, alturaBarra, "F");
+        const v = Math.max(0, Math.min(100, item.valor ?? 0));
+        if (v > 0) {
+          doc.setFillColor(...(v >= referencia ? BARRA_OK : BARRA_BAIXO));
+          doc.rect(x0, yy, (v / 100) * w, alturaBarra, "F");
+        }
+        fonteDoTexto("bold", 8.5);
+        doc.text(`${(item.valor ?? 0).toLocaleString("pt-BR")}%`, MARGEM + largura, meio + 1.2, {
+          align: "right",
+        });
+      });
+      const fim = topo + (itens.length - 1) * passo + alturaBarra;
+      const xr = x0 + (referencia / 100) * w;
+      doc.setDrawColor(31, 41, 55);
+      doc.setLineWidth(0.3);
+      doc.setLineDashPattern([1, 0.8], 0);
+      doc.line(xr, topo - 1.5, xr, fim + 1.5);
+      doc.setLineDashPattern([], 0);
+      fonteDoTexto("normal", 7);
+      cor(CINZA);
+      doc.text(`${referencia}%`, xr, fim + 4.5, { align: "center" });
+      y = fim + 8;
+    },
     // legenda das séries: quadradinho colorido + nome, numa linha
     legenda(series) {
       r.garantir(6);
@@ -271,16 +353,12 @@ export async function criarRelatorio({ curso, secao, fonte, orientacao = "portra
         doc.line(MARGEM, A - 12, largPagina - MARGEM, A - 12);
         fonteDoTexto("normal", 7);
         cor(CINZA);
-        const linhasFonte = doc.splitTextToSize(limpar(fonte), largPagina - 2 * MARGEM - 40);
+        // a fonte ocupa o espaço que sobra à esquerda do "Gerado em… Página x de y"
+        const direita = `Gerado em ${geradoEm}  ·  Página ${p} de ${total}`;
+        const larguraFonte = largPagina - 2 * MARGEM - doc.getTextWidth(direita) - 6;
+        const linhasFonte = doc.splitTextToSize(limpar(fonte), larguraFonte);
         doc.text(linhasFonte.slice(0, 2), MARGEM, A - 8.5);
-        doc.text(
-          `Gerado em ${geradoEm}  ·  Página ${p} de ${total}`,
-          largPagina - MARGEM,
-          A - 8.5,
-          {
-            align: "right",
-          },
-        );
+        doc.text(direita, largPagina - MARGEM, A - 8.5, { align: "right" });
       }
     },
   };

@@ -2,6 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { simularApi } from "../test/api";
 import Desempenho from "./Desempenho";
+import { baixarPdf } from "../pdf";
+
+vi.mock("../pdf", () => ({ baixarPdf: vi.fn().mockResolvedValue("arquivo.pdf") }));
 
 const atividades = (a, b, c) => [
   { nome: "Teste o seu conhecimento", realizada: true, aproveitamento: a },
@@ -48,6 +51,18 @@ const kpi = (rotulo) =>
     .closest(".kpi");
 
 describe("Desempenho", () => {
+  it("o botão de PDF baixa o desempenho do curso escolhido", async () => {
+    const usuario = userEvent.setup();
+    simularApi({ "/desempenho": cursos });
+    render(<Desempenho />);
+    baixarPdf.mockClear();
+
+    await usuario.click(await screen.findByRole("button", { name: "Sistemas de Informação" }));
+    await usuario.click(screen.getByRole("button", { name: "Baixar PDF desta página" }));
+
+    expect(baixarPdf).toHaveBeenLastCalledWith("desempenho", cursos[2]);
+  });
+
   it("mostra inscritos, concluintes e média do primeiro curso", async () => {
     simularApi({ "/desempenho": cursos });
     render(<Desempenho />);

@@ -2,7 +2,12 @@ import { useState } from "react";
 
 // Botão "Baixar PDF": chama `aoGerar` (que monta e baixa o PDF), mostra "Gerando PDF…" enquanto
 // trabalha e avisa se algo der errado.
-export default function BotaoPdf({ aoGerar, rotulo = "Baixar PDF desta página", dica }) {
+export default function BotaoPdf({
+  aoGerar,
+  rotulo = "Baixar PDF desta página",
+  dica,
+  className = "",
+}) {
   const [estado, setEstado] = useState("parado"); // parado | gerando | erro
 
   async function clicar() {
@@ -16,7 +21,7 @@ export default function BotaoPdf({ aoGerar, rotulo = "Baixar PDF desta página",
   }
 
   return (
-    <div className="acoes-pdf">
+    <div className={`acoes-pdf ${className}`.trim()}>
       <button
         type="button"
         className="btn btn-claro"

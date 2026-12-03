@@ -1,10 +1,11 @@
-// Um PDF para cada página de "Dados Edições Anteriores", sempre de um curso. Só tabelas e gráficos
+// Um PDF para cada página de "Dados Edições Anteriores" e para o desempenho dos alunos, sempre de um curso. Só tabelas e gráficos
 // (sem as imagens das questões). Cada função recebe os dados já buscados na API e devolve
 // { doc, arquivo }; quem chama decide salvar (doc.save) ou ver o PDF.
 import {
   criarRelatorio,
   MARGEM,
   VINHO,
+  VERDE,
   CINZA,
   CINZA_ESCURO,
   SEPARADOR,
@@ -13,6 +14,7 @@ import {
   corDaDiferenca,
   slug,
 } from "./base.js";
+import { mediasDe, nomeDasEdicoes, rotuloDaMedia } from "../simulado.js";
 
 const FONTE_ENADE = "Fonte: INEP — Relatórios de Curso do Enade (UFOP, João Monlevade).";
 const SERIES_UFOP_BRASIL = [
@@ -486,6 +488,120 @@ export async function pdfResultados({ curso: dados, fonte }) {
     ],
     linhas: perfis.map(([rotulo, v]) => [rotulo, numero(v.curso), numero(v.brasil)]),
   });
+  r.finalizar();
+  return { doc: r.doc, arquivo: arquivo(nome, secao) };
+}
+
+// ---------------------------------------------------------------- Desempenho dos alunos (Moodle)
+
+// dados: um curso de GET /desempenho (inscritos, concluintes, média, atividades e simulado)
+export async function pdfDesempenho({ curso: dados }) {
+  const nome = dados.nome;
+  const secao = "Desempenho dos alunos";
+  const comparacao = dados.simulado?.comparacao;
+  const edicoes = comparacao ? nomeDasEdicoes(comparacao) : null;
+  const r = await criarRelatorio({
+    curso: nome,
+    secao,
+    fonte:
+      "Fonte: Moodle do curso preparatório (AvaliaUFOP), com os alunos anonimizados" +
+      (edicoes ? `; dados oficiais: INEP, Relatórios de Curso do Enade ${edicoes}.` : "."),
+  });
+  r.titulo(`${nome} — ${secao}`);
+  r.paragrafo(
+    "Desempenho dos alunos no curso preparatório do Moodle: número de inscritos e concluintes e aproveitamento médio em cada atividade.",
+    { tamanho: 8.5 },
+  );
+  r.indicadores([
+    { valor: dados.inscritos, rotulo: "Inscritos" },
+    { valor: dados.concluintes, rotulo: "Concluíram" },
+    { valor: `${dados.media}%`, rotulo: "Média geral" },
+  ]);
+
+  r.titulo("Aproveitamento médio por atividade", 2);
+  r.barrasHorizontais({
+    itens: dados.atividades.map((a) => ({ rotulo: a.nome, valor: a.aproveitamento })),
+  });
+  r.paragrafo("Linha tracejada: 60% de aproveitamento. Em vinho, 60% ou mais; em cinza, abaixo.", {
+    tamanho: 7.5,
+    cor: CINZA,
+  });
+
+  const simulado = dados.simulado;
+  if (simulado) {
+    r.garantir(40);
+    r.espaco(2);
+    r.titulo("Simulado Enade", 2);
+    r.paragrafo(
+      `Resultado do simulado${simulado.questoes ? ` de ${simulado.questoes} questões` : ""}, mostrado à parte das atividades do curso: ele não entra na média geral acima.`,
+      { tamanho: 8.5 },
+    );
+    if (simulado.realizado) {
+      r.indicadores([
+        {
+          valor: simulado.alunos,
+          rotulo: simulado.alunos === 1 ? "Aluno fez o simulado" : "Alunos fizeram o simulado",
+        },
+        { valor: `${simulado.media}%`, rotulo: "Média no simulado" },
+      ]);
+    } else {
+      r.paragrafo("O simulado ainda não foi feito neste curso.", { estilo: "italic", cor: CINZA });
+    }
+  }
+
+  if (comparacao) {
+    const questoes = [...comparacao.questoes].sort((a, b) => a.posicao - b.posicao);
+    const medias = mediasDe(questoes);
+    // verde: simulado acima do Brasil; vinho: abaixo
+    const corContraOBrasil = (valor, brasil) =>
+      brasil === null || valor === brasil ? null : valor > brasil ? VERDE : VINHO;
+    r.garantir(40);
+    r.titulo(`Questão por questão, comparado ao Enade ${edicoes}`, 3);
+    r.tabela({
+      colunas: [
+        { cabecalho: "Questão", alinhar: "center", largura: 17 },
+        { cabecalho: "Disciplina", largura: 42 },
+        { cabecalho: "Tema" },
+        { cabecalho: "Simulado (%)", alinhar: "right", largura: 21 },
+        { cabecalho: "UFOP (%)", alinhar: "right", largura: 18 },
+        { cabecalho: "Brasil (%)", alinhar: "right", largura: 18 },
+      ],
+      linhas: questoes.map((q) => [
+        `${q.numero}`,
+        q.disciplina || "—",
+        q.tema || "—",
+        numero(q.simulado),
+        ...(q.ufop === null || q.brasil === null
+          ? [
+              {
+                content:
+                  q.situacao === "anulada" ? "Anulada pelo INEP" : "Desconsiderada pelo INEP",
+                colSpan: 2,
+                styles: { halign: "center", fontStyle: "italic" },
+              },
+            ]
+          : [numero(q.ufop), numero(q.brasil)]),
+      ]),
+      rodape: medias
+        ? [
+            { content: rotuloDaMedia(medias.quantas), colSpan: 3 },
+            numero(medias.simulado),
+            numero(medias.ufop),
+            numero(medias.brasil),
+          ]
+        : undefined,
+      corDaCelula: (coluna, i) => {
+        if (coluna !== 3) return null;
+        if (i === -1) return corContraOBrasil(medias.simulado, medias.brasil);
+        return corContraOBrasil(questoes[i].simulado, questoes[i].brasil);
+      },
+    });
+    r.paragrafo(
+      "UFOP e Brasil são os resultados oficiais do Enade; em verde, o acerto no simulado acima do Brasil; em vinho, abaixo. A comparação é só uma referência: o grupo do simulado é pequeno e as condições são diferentes das da prova oficial.",
+      { tamanho: 7.5, cor: CINZA },
+    );
+  }
+
   r.finalizar();
   return { doc: r.doc, arquivo: arquivo(nome, secao) };
 }

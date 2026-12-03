@@ -12,6 +12,7 @@ async function buscar(caminho) {
 // Gera e baixa o PDF de uma página de "Dados Edições Anteriores", para um curso.
 //   "assuntos" | "questoes" | "evolucao" | "rankings": curso = { chave, nome, anosComAssuntos?, anosComQuestoes? }
 //   "resultados": curso = o curso de GET /resultados, e `fonte` o texto da fonte
+//   "desempenho": curso = o curso de GET /desempenho (desempenho dos alunos no Moodle)
 export async function baixarPdf(pagina, curso, { fonte } = {}) {
   const paginas = await import("./paginas");
   let resultado;
@@ -38,6 +39,9 @@ export async function baixarPdf(pagina, curso, { fonte } = {}) {
       pagina === "evolucao"
         ? await paginas.pdfEvolucao({ curso: curso.nome, desempenho })
         : await paginas.pdfRankings({ curso: curso.nome, desempenho });
+  } else if (pagina === "desempenho") {
+    // curso = o curso de GET /desempenho, já carregado na página
+    resultado = await paginas.pdfDesempenho({ curso });
   } else if (pagina === "resultados") {
     resultado = await paginas.pdfResultados({ curso, fonte });
   } else {

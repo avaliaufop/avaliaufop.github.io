@@ -29,26 +29,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Antes de baixar o back: senão o Vitest também pega os testes dele (que usam node:test)
+      - name: Testes
+        run: npm test
+
       # O back (público) tem os dados; o script dele gera a API em arquivos.
       - uses: actions/checkout@v7
         with:
           repository: avaliaufop/Painel_Enade_UFOP_Back
           path: back
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            back/package-lock.json
-
-      - run: npm ci
       - run: npm ci --omit=dev
         working-directory: back
-
-      - name: Testes
-        run: npm test
 
       - name: Build do site (API em arquivos, em /api)
         run: npm run build

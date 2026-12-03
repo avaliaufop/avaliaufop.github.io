@@ -1,4 +1,4 @@
-import { API_URL } from "./api";
+import { endereco } from "./api";
 
 // Dados já buscados, por curso. Trocar entre "Evolução por disciplina" e "Mais acertos e erros" usa os dados
 // guardados: sem isso, cada troca apagava a tela, buscava de novo e a página piscava.
@@ -8,7 +8,7 @@ export const cache = new Map();
 // já estarem prontos quando o leitor clicar no subtópico.
 export function carregarDesempenho(chave) {
   if (!cache.has(chave)) {
-    const promessa = fetch(`${API_URL}/enade/${chave}/desempenho-areas`)
+    const promessa = fetch(endereco(`/enade/${chave}/desempenho-areas`))
       .then((response) => {
         if (!response.ok) throw new Error("sem dados");
         return response.json();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { API_URL } from "../api";
+import { endereco } from "../api";
 
 // "D3" -> "Questão discursiva 3"; "12" -> "Questão 12"
 function nomeDaQuestao(id) {
@@ -72,7 +72,7 @@ function ImagemDaQuestao({ questao }) {
       {!carregada && !falhou && <p className="questao-aviso">Carregando a questão…</p>}
       {falhou && <p className="questao-aviso">Não foi possível carregar a imagem da questão.</p>}
       <img
-        src={`${API_URL}/enade/imagens/${questao.imagem}`}
+        src={endereco(`/enade/imagens/${questao.imagem}`)}
         alt={`${nomeDaQuestao(questao.id)}: ${questao.tema}`}
         onLoad={() => setCarregada(true)}
         onError={() => setFalhou(true)}

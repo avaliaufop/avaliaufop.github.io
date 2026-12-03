@@ -1,10 +1,10 @@
 // Ponto de entrada dos PDFs. As bibliotecas de PDF (jsPDF e autoTable) só são baixadas quando o leitor
 // pede um PDF: o resto do site não carrega esse peso.
-import { API_URL } from "../api";
+import { endereco } from "../api";
 import { carregarDesempenho } from "../desempenhoCache";
 
 async function buscar(caminho) {
-  const resposta = await fetch(`${API_URL}${caminho}`);
+  const resposta = await fetch(endereco(caminho));
   if (!resposta.ok) throw new Error(`não foi possível buscar ${caminho}`);
   return resposta.json();
 }

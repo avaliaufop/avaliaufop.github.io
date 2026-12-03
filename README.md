@@ -1,6 +1,6 @@
 # Painel Enade — ICEA/UFOP
 
-[![CI](https://github.com/LucasECota/Painel_Enade_UFOP_Front/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LucasECota/Painel_Enade_UFOP_Front/actions/workflows/ci.yml)
+[![CI](https://github.com/avaliaufop/avaliaufop.github.io/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/avaliaufop/avaliaufop.github.io/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
 ![Vitest](https://img.shields.io/badge/testes-Vitest-6e9f18?logo=vitest&logoColor=white)
@@ -14,9 +14,11 @@ média do Brasil e relatórios para baixar.
 Projeto desenvolvido no âmbito do programa **Pró-Ativa (UFOP)**, por **Lucas Emanuel Cota Carneiro**,
 com orientação do prof. **Josemar Alves Caetano**.
 
-> **Repositório da API:** [Painel_Enade_UFOP_Back](https://github.com/LucasECota/Painel_Enade_UFOP_Back)
-> (Node.js + Express). O guia para publicar os dois com Docker está em
-> [DEPLOY.md](https://github.com/LucasECota/Painel_Enade_UFOP_Back/blob/main/DEPLOY.md).
+**Site no ar:** [avaliaufop.github.io](https://avaliaufop.github.io)
+
+> **Repositório da API:** [Painel_Enade_UFOP_Back](https://github.com/avaliaufop/Painel_Enade_UFOP_Back)
+> (Node.js + Express). O guia de publicação (GitHub Pages ou Docker) está em
+> [DEPLOY.md](https://github.com/avaliaufop/Painel_Enade_UFOP_Back/blob/main/DEPLOY.md).
 
 ## O problema
 
@@ -114,7 +116,7 @@ Todas as telas foram pensadas para telas pequenas, com menu recolhido e gráfico
   de celular.
 - **Questões da prova na tela:** as imagens das questões (recortes dos cadernos de prova) são servidas
   pela API e abertas numa janela acessível (foco, Esc e clique fora para fechar).
-- **Testes automatizados:** 168 testes no front (Vitest + Testing Library) e 247 na API. Cobrem os
+- **Testes automatizados:** 208 testes no front (Vitest + Testing Library) e 265 na API. Cobrem os
   dados exibidos, a troca de curso, os links, os estados de erro e a integridade dos números copiados
   dos relatórios do INEP.
 - **Integração contínua** no GitHub Actions (lint, testes, build e auditoria de segurança) e
@@ -152,12 +154,12 @@ Navegador ──HTTPS──▶ Nginx
 
 ## Como rodar
 
-Pré-requisito: Node.js 22 ou mais novo, e a [API](https://github.com/LucasECota/Painel_Enade_UFOP_Back)
+Pré-requisito: Node.js 22 ou mais novo, e a [API](https://github.com/avaliaufop/Painel_Enade_UFOP_Back)
 rodando em `http://localhost:3000` (`npm run dev` no repositório dela).
 
 ```bash
-git clone https://github.com/LucasECota/Painel_Enade_UFOP_Front.git
-cd Painel_Enade_UFOP_Front
+git clone https://github.com/avaliaufop/avaliaufop.github.io.git
+cd avaliaufop.github.io
 npm install
 npm run dev        # http://localhost:5173
 ```
@@ -185,11 +187,22 @@ o endereço do site em `CORS_ORIGINS` quando forem domínios diferentes.
 
 ## Publicação
 
-O site é publicado **somente com Docker**. Este repositório tem o `Dockerfile` do site (gera o build
-do React e o serve com Nginx) e o `docker/nginx.conf` (repassa `/api/` para a API e devolve o
-`index.html` nas rotas do site, para o F5 funcionar). O `docker-compose.yml`, que sobe site e API
-juntos, e o guia completo para a TI ficam no repositório da API:
-[DEPLOY.md](https://github.com/LucasECota/Painel_Enade_UFOP_Back/blob/main/DEPLOY.md).
+O site é publicado no **GitHub Pages**, em [avaliaufop.github.io](https://avaliaufop.github.io), pelo
+workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml). O GitHub Pages só serve arquivos,
+então a API vira uma pasta de arquivos JSON e PDF, gerada pelo script `exportar-estatico.js` do back:
+
+1. roda os testes e faz o build com `VITE_API_URL=/api` e `VITE_API_ESTATICA=1` (as rotas da API passam
+   a apontar para os arquivos, veja `src/api.js`);
+2. baixa o repositório do back e gera a API em `dist/api`;
+3. copia o `index.html` para `404.html`, para os endereços do site (como `/dados`) abrirem direto;
+4. publica a pasta `dist`.
+
+Ele roda a cada envio para a `main`, todo dia às 4h (para pegar os dados novos do back) e pelo botão
+**Run workflow** na aba **Actions**. Detalhes em
+[DEPLOY.md](https://github.com/avaliaufop/Painel_Enade_UFOP_Back/blob/main/DEPLOY.md).
+
+Para quem tiver um servidor, também dá para publicar com **Docker**: este repositório tem o `Dockerfile`
+do site e o `docker/nginx.conf`; o `docker-compose.yml`, que sobe site e API juntos, fica no back.
 
 ## Testes
 

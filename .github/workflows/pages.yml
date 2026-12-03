@@ -1,0 +1,81 @@
+name: Publicar no GitHub Pages
+
+# Monta o site estático e publica em https://avaliaufop.github.io
+# - a cada envio para a main do front;
+# - todo dia de madrugada, para pegar os dados novos do back;
+# - na hora, pelo botão "Run workflow" na aba Actions (depois de atualizar os dados do back).
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 7 * * *" # 4h no horário de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Uma publicação de cada vez; a que está em andamento termina antes da próxima.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    name: Montar o site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # O back (público) tem os dados; o script dele gera a API em arquivos.
+      - uses: actions/checkout@v7
+        with:
+          repository: avaliaufop/Painel_Enade_UFOP_Back
+          path: back
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            back/package-lock.json
+
+      - run: npm ci
+      - run: npm ci --omit=dev
+        working-directory: back
+
+      - name: Testes
+        run: npm test
+
+      - name: Build do site (API em arquivos, em /api)
+        run: npm run build
+        env:
+          VITE_API_URL: /api
+          VITE_API_ESTATICA: "1"
+
+      - name: Gerar a API estática a partir dos dados do back
+        run: node back/scripts/exportar-estatico.js dist/api
+
+      # O GitHub Pages não conhece as rotas do site: um endereço como /dados, aberto direto,
+      # cai no 404.html. Sendo uma cópia do index.html, o próprio site abre a página certa.
+      - name: Página para os endereços do site
+        run: cp dist/index.html dist/404.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  publicar:
+    name: Publicar
+    needs: montar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - id: publicacao
+        uses: actions/deploy-pages@v4

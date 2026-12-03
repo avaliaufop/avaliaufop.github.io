@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { API_URL } from "../api";
+import { endereco } from "../api";
 import Topico from "./Topico";
 import ListaDeRelatorios from "./ListaDeRelatorios";
 import VerQuestao from "./QuestaoModal";
@@ -133,7 +133,7 @@ function RelatoriosParaBaixar({ chave, anos }) {
 
   useEffect(() => {
     let cancelado = false;
-    fetch(`${API_URL}/relatorios/curso`)
+    fetch(endereco(`/relatorios/curso`))
       .then((r) => r.json())
       .then((lista) => {
         if (!cancelado && Array.isArray(lista)) setDaApi(lista.filter((r) => r.curso === chave));
@@ -151,7 +151,8 @@ function RelatoriosParaBaixar({ chave, anos }) {
       titulo: r?.titulo ?? `Enade ${ano} — Relatório de curso`,
       descricao: r?.descricao ?? "UFOP, campus João Monlevade",
       tamanhoMb: r?.tamanhoMb,
-      href: `${API_URL}/relatorios/curso/${chave}/${ano}/download`,
+      href: endereco(`/relatorios/curso/${chave}/${ano}/download`),
+      arquivo: r?.arquivo,
     };
   });
 
@@ -590,7 +591,7 @@ function TabelaQuestoes({ chave, anos }) {
     if (!ano) return;
     let cancelado = false;
 
-    fetch(`${API_URL}/enade/${chave}/questoes?ano=${ano}`)
+    fetch(endereco(`/enade/${chave}/questoes?ano=${ano}`))
       .then((response) => {
         if (!response.ok) throw new Error("sem tabela");
         return response.json();

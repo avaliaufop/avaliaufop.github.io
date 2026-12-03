@@ -32,3 +32,27 @@ describe("API_URL", () => {
     );
   });
 });
+
+// A mesma tabela está em tests/exportar-estatico.test.js no back: as duas contas precisam bater
+describe("site estático: rota da API -> arquivo", () => {
+  it.each([
+    ["/enade/cursos", "/enade/cursos.json"],
+    ["/enade/ec?ano=2023", "/enade/ec/2023.json"],
+    ["/enade/ec/questoes?ano=2019", "/enade/ec/questoes/2019.json"],
+    ["/enade/si/desempenho-areas", "/enade/si/desempenho-areas.json"],
+    ["/desempenho", "/desempenho.json"],
+    ["/relatorios/curso", "/relatorios/curso.json"],
+    ["/relatorios/2023/download", "/relatorios/2023/download.pdf"],
+    ["/relatorios/curso/ec/2017/download", "/relatorios/curso/ec/2017/download.pdf"],
+    ["/enade/imagens/2023/fg-1.webp", "/enade/imagens/2023/fg-1.webp"],
+  ])("%s -> %s", async (rota, arquivo) => {
+    const { arquivoDaRota } = await import("./api");
+    expect(arquivoDaRota(rota)).toBe(arquivo);
+  });
+
+  it("endereco() só converte no site estático", async () => {
+    const { endereco, API_URL } = await import("./api");
+    expect(endereco("/enade/ec?ano=2023", false)).toBe(`${API_URL}/enade/ec?ano=2023`);
+    expect(endereco("/enade/ec?ano=2023", true)).toBe(`${API_URL}/enade/ec/2023.json`);
+  });
+});

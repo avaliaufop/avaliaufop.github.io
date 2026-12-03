@@ -3,7 +3,7 @@ import Topico from "../components/Topico";
 import ListaDeRelatorios from "../components/ListaDeRelatorios";
 import BotaoPdf from "../components/BotaoPdf";
 import { baixarPdf } from "../pdf";
-import { API_URL } from "../api";
+import { endereco } from "../api";
 
 const formatar = (n) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -52,8 +52,8 @@ function Resultados() {
 
   useEffect(() => {
     Promise.all([
-      fetch(`${API_URL}/resultados`).then((r) => r.json()),
-      fetch(`${API_URL}/relatorios`).then((r) => r.json()),
+      fetch(endereco(`/resultados`)).then((r) => r.json()),
+      fetch(endereco(`/relatorios`)).then((r) => r.json()),
     ])
       .then(([resultados, lista]) => {
         setDados(resultados);
@@ -187,7 +187,8 @@ function Resultados() {
                 titulo: r.titulo,
                 descricao: r.descricao,
                 tamanhoMb: r.tamanhoMb,
-                href: `${API_URL}/relatorios/${r.ano}/download`,
+                href: endereco(`/relatorios/${r.ano}/download`),
+                arquivo: r.arquivo,
               }))}
             />
           </Topico>

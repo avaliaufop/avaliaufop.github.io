@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { API_URL } from "../api";
+import { endereco } from "../api";
 import VerQuestao from "../components/QuestaoModal";
 import BotaoOrdenar from "../components/BotaoOrdenar";
 import useOrdem from "../useOrdem";
@@ -223,7 +223,7 @@ function Desempenho() {
 
   useEffect(() => {
     function carregar() {
-      fetch(`${API_URL}/desempenho`, { cache: "no-store" })
+      fetch(endereco(`/desempenho`), { cache: "no-store" })
         .then((response) => response.json())
         .then((dados) => {
           setCursos(dados);

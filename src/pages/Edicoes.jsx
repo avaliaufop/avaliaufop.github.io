@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect } from "react";
 import { cursos as cursosAvaliaUfop } from "../data/avaliaufop";
-import { API_URL } from "../api";
+import { endereco } from "../api";
 import VerQuestao from "../components/QuestaoModal";
 import TabelaQuestoes from "../components/TabelaQuestoes";
 import DesempenhoPorArea from "../components/DesempenhoPorArea";
@@ -129,7 +129,7 @@ function Edicoes() {
   const ehCelular = useEhCelular();
 
   useEffect(() => {
-    fetch(`${API_URL}/enade/cursos`)
+    fetch(endereco(`/enade/cursos`))
       .then((response) => response.json())
       .then((dados) => setCursos(dados));
   }, []);
@@ -141,7 +141,7 @@ function Edicoes() {
     // Se o leitor clicar em outro ano antes da resposta chegar, a resposta antiga é ignorada
     let cancelado = false;
 
-    fetch(`${API_URL}/enade/${cursoSelecionado}?ano=${anoSelecionado}`)
+    fetch(endereco(`/enade/${cursoSelecionado}?ano=${anoSelecionado}`))
       .then((response) => response.json())
       .then((dados) => {
         if (!cancelado) setDadosDoCurso({ ano: anoSelecionado, ...dados });
